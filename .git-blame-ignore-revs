@@ -1,0 +1,5 @@
+# Commits that only reformat code (Prettier). `git blame` skips them when this file is configured.
+# Run once per clone:  git config blame.ignoreRevsFile .git-blame-ignore-revs
+# GitHub already honours this file by name.
+# style: format code with Prettier (formatting only, no behaviour change)
+e86d05c773dad732d53b456b18df7ef0fe5ee78f

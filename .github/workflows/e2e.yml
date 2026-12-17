@@ -1,0 +1,158 @@
+# End-to-end checks with a real browser against a deployed environment.
+#
+#  readonly-smoke  GET-only checks of the public API and the storefront. Any write request is blocked.
+#  staging-orders  Places a real test order (cash on delivery) and signs in to the admin. By hand only.
+#
+# NEITHER runs against production. The preflight refuses a URL that points at a production host (riveeg.com and
+# its subdomains unless clearly staging, plus E2E_PRODUCTION_HOSTS) and an invalid value: those always fail.
+# What changed (P4): when there is simply nothing to test (the nightly SCHEDULED run with no staging target
+# configured, or a configured target that does not answer) the preflight says "E2E SKIPPED" in a notice and the
+# step summary and the later steps are skipped, instead of a red run every night. A manual run (workflow_dispatch)
+# stays strict: missing configuration fails and names the variable.
+# Settings used (names only): secrets STORE_URL, API_URL, ADMIN_URL, E2E_ADMIN_EMAIL, E2E_ADMIN_PASSWORD;
+# repository variables E2E_TARGET_ENV (staging) and E2E_PRODUCTION_HOSTS (comma separated, the real production hosts).
+name: E2E Smoke Tests
+
+on:
+  schedule:
+    - cron: '0 0 * * *' # Daily at 00:00 UTC
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: 'Which suite to run'
+        type: choice
+        options: [readonly-smoke, staging-orders]
+        default: readonly-smoke
+
+permissions:
+  contents: read
+
+jobs:
+  readonly-smoke:
+    name: readonly-smoke
+    if: github.event_name == 'schedule' || inputs.suite == 'readonly-smoke'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      STORE_URL: ${{ secrets.STORE_URL }}
+      API_URL: ${{ secrets.API_URL }}
+      E2E_TARGET_ENV: ${{ vars.E2E_TARGET_ENV }}
+      E2E_PRODUCTION_HOSTS: ${{ vars.E2E_PRODUCTION_HOSTS }}
+      E2E_SUITE: readonly
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Check the configuration (names only, never values)
+        id: preflight
+        run: node scripts/e2e-preflight.mjs ${{ github.event_name == 'schedule' && '--skip-if-unavailable' || '' }}
+
+      - if: steps.preflight.outputs.skip != 'true'
+        run: npm ci
+
+      - name: Install Playwright browser
+        if: steps.preflight.outputs.skip != 'true'
+        run: npx playwright install --with-deps chromium
+
+      - name: Run the read-only smoke tests
+        id: run_e2e
+        if: steps.preflight.outputs.skip != 'true'
+        run: npx playwright test
+
+      - name: Upload HTML report
+        if: ${{ !cancelled() && steps.preflight.outputs.skip != 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-readonly
+          path: playwright-report/
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Upload test results and screenshots
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-readonly
+          path: test-results/
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Summary
+        if: always() && steps.preflight.outputs.skip != 'true'
+        run: |
+          if [ "${{ steps.run_e2e.outcome }}" = "success" ]; then
+            echo "### E2E read-only smoke: passed" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### E2E read-only smoke: FAILED or did not run (outcome: ${{ steps.run_e2e.outcome }})" >> "$GITHUB_STEP_SUMMARY"
+            echo "Open the playwright-report-readonly artifact for details." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  staging-orders:
+    name: staging-orders
+    if: github.event_name == 'workflow_dispatch' && inputs.suite == 'staging-orders'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      STORE_URL: ${{ secrets.STORE_URL }}
+      API_URL: ${{ secrets.API_URL }}
+      ADMIN_URL: ${{ secrets.ADMIN_URL }}
+      E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
+      E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+      E2E_TARGET_ENV: ${{ vars.E2E_TARGET_ENV }}
+      E2E_PRODUCTION_HOSTS: ${{ vars.E2E_PRODUCTION_HOSTS }}
+      E2E_SUITE: orders
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Check the configuration (names only, never values)
+        run: node scripts/e2e-preflight.mjs --admin
+
+      - run: npm ci
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Run the staging order tests
+        id: run_e2e
+        run: npx playwright test
+
+      - name: Upload HTML report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-orders
+          path: playwright-report/
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Upload test results and screenshots
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-orders
+          path: test-results/
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Summary
+        if: always()
+        run: |
+          if [ "${{ steps.run_e2e.outcome }}" = "success" ]; then
+            echo "### E2E staging orders: passed" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### E2E staging orders: FAILED or did not run (outcome: ${{ steps.run_e2e.outcome }})" >> "$GITHUB_STEP_SUMMARY"
+            echo "Open the playwright-report-orders artifact for details." >> "$GITHUB_STEP_SUMMARY"
+          fi

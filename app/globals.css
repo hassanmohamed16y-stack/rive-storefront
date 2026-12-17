@@ -1,0 +1,71 @@
+@import "tailwindcss";
+@config "../tailwind.config.ts";
+
+:root {
+  --primary: #8B4A4E;
+  --primary-dark: #7C3A3E;
+  --text: #3A2623;
+  --text-soft: #6F5852;
+  --bg: #FBF3EE;
+  --surface: #F7EBE4;
+  --surface-2: #F3E2D9;
+  --hero-bg: #F3E2D9;
+  --border: #EBD9CF;
+  --success: #2E7D5B;
+  --ink: #2B1D1B;
+  --gold: #B08D62;
+}
+
+/* Headlines use Amiri: a calligraphic naskh that gives Arabic titles the
+   tailored, couture voice the brand needs; body stays Tajawal. */
+@layer base {
+  h1,
+  h2 {
+    font-family: var(--font-amiri), var(--font-tajawal), serif;
+    letter-spacing: 0;
+  }
+}
+
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font-tajawal), sans-serif;
+}
+
+::selection {
+  background-color: #F3E2D9;
+  color: #1A1817;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+::-webkit-scrollbar-track {
+  background: #FBF3EE;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #E3CBBF;
+  border-radius: 2.5px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #C9A394;
+}

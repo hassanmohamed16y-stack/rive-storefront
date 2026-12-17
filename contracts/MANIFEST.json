@@ -1,0 +1,6 @@
+{
+  "note": "Identical in rive-backend and rive-store. version changes whenever the contract content changes; sha256 is the hash of the contract file at that version. Tests in BOTH repos fail when the file and this manifest disagree, and the storefront test also fails when the Backend checkout is not found (see lib/__tests__/product-list-contract.test.ts).",
+  "contracts": {
+    "product-list.contract.json": { "version": 2, "sha256": "b7dd4e451dcd51f42845bcd6f22d7a05bcb64a35988c3c96da8137062ba5738d" }
+  }
+}

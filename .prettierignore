@@ -1,0 +1,18 @@
+# Never reformat: hashed / generated / third-party / build output.
+node_modules/
+.next/
+out/
+build/
+coverage/
+.backend/
+package-lock.json
+contracts/
+next-env.d.ts
+# Formatting is applied to code only (ts, tsx, js, cjs, mjs, mts); docs, JSON, YAML, CSS and SVG are left as written.
+*.md
+*.json
+*.yml
+*.yaml
+*.css
+*.svg
+*.html

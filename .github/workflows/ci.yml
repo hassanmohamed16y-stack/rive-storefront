@@ -1,0 +1,110 @@
+# Checks every change before it is merged: lint, types, unit tests and a production build.
+# No secrets are used, and it never places orders or talks to the real backend.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: lint, types, tests, build
+    runs-on: ubuntu-24.04
+    env:
+      HAS_BACKEND_TOKEN: ${{ secrets.RIVE_BACKEND_READ_TOKEN != '' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install (exact lockfile)
+        run: npm ci
+
+      # Known-vulnerable production dependencies fail the build (dev-only advisories are listed in the review report, not blocking).
+      - name: Dependency audit (production)
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Formatting (Prettier)
+        run: npm run format:check
+
+      - name: Documentation links
+        run: npm run check:docs
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type check
+        run: npm run typecheck
+
+      # Cross-repository contract check. With the repository secret RIVE_BACKEND_READ_TOKEN (a fine-grained token with READ-ONLY "Contents"
+      # access to rive-backend only), the Backend's published contracts/ folder is checked out and the comparison is STRICT. Without the
+      # secret the comparison cannot run here: the step below says so loudly (a warning annotation on every run), and only the local
+      # manifest checks (version + sha256 of the copies) are enforced. Optional repository variable RIVE_BACKEND_CONTRACT_REF = the Backend
+      # branch or tag to compare with (default: its default branch).
+      - name: Check out the Backend contracts
+        if: ${{ env.HAS_BACKEND_TOKEN == 'true' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ vars.RIVE_BACKEND_REPO || 'hassanmohamed16y-stack/rive-api' }}
+          ref: ${{ vars.RIVE_BACKEND_CONTRACT_REF }}
+          token: ${{ secrets.RIVE_BACKEND_READ_TOKEN }}
+          path: .backend
+          sparse-checkout: contracts
+          persist-credentials: false
+
+      - name: Contract check mode
+        run: |
+          if [ "$HAS_BACKEND_TOKEN" = "true" ]; then
+            echo "RIVE_BACKEND_DIR=$GITHUB_WORKSPACE/.backend" >> "$GITHUB_ENV"
+            echo "Cross-repository contract check: STRICT (Backend contracts checked out)"
+          else
+            echo "ALLOW_MISSING_BACKEND_CONTRACT=1" >> "$GITHUB_ENV"
+            echo "::warning title=Cross-repository contract NOT verified::RIVE_BACKEND_READ_TOKEN is not configured, so this run did not compare the contract copies with rive-backend. Only the local manifest (version + sha256) was checked."
+          fi
+
+      - name: Unit tests (Vitest)
+        run: npm test
+
+      # Pages fetch the API while `next build` prerenders them, so the build needs something to answer.
+      # This stub only serves empty lists; it is not a test of the backend.
+      - name: Start a stub API for the build
+        run: |
+          node scripts/ci-stub-api.mjs 4599 &
+          for i in $(seq 1 20); do
+            curl -fsS http://127.0.0.1:4599/api/v1/categories >/dev/null && exit 0
+            sleep 0.5
+          done
+          echo "the stub API did not start" >&2
+          exit 1
+
+      - name: Build
+        run: npm run build
+        env:
+          NEXT_PUBLIC_API_URL: http://127.0.0.1:4599
+
+      # Performance budget: the JavaScript a visitor can download must stay under the budget (scripts/check-bundle-budget.mjs).
+      - name: Bundle budget
+        run: node scripts/check-bundle-budget.mjs
+
+      # Software bill of materials (CycloneDX) of the production dependencies, kept with the run for incident response.
+      - name: SBOM
+        run: npm sbom --sbom-format cyclonedx --omit dev > sbom.cdx.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-cyclonedx
+          path: sbom.cdx.json
+          retention-days: 90
