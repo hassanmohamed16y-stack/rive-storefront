@@ -8,7 +8,7 @@
  *   NEXT_PUBLIC_SEND_UTM=true, because the backend rejects unknown fields
  *   until its UTM update is deployed.
  *
- * Only the four campaign tags are kept. No personal data, no cookies.
+ * Only after the visitor agreed to tracking (cookie banner). Only the four campaign tags are kept. No personal data, no cookies.
  */
 
 export const UTM_STORAGE_KEY = "rive-utm-v1";
@@ -67,6 +67,16 @@ export function captureUtm(search: string, now = Date.now()): void {
     window.localStorage.setItem(UTM_STORAGE_KEY, JSON.stringify(stored));
   } catch {
     // Storage full / blocked: attribution is best-effort only.
+  }
+}
+
+/** Removes any saved tags (the visitor refused tracking). */
+export function clearUtm(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(UTM_STORAGE_KEY);
+  } catch {
+    // storage blocked: nothing was saved
   }
 }
 

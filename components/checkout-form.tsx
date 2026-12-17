@@ -346,7 +346,12 @@ export function CheckoutForm({
         }
         throw keyError;
       }
-      const body = buildOrderBody(values, cart, idempotencyKey, isUtmSendingEnabled() ? loadUtm() : null);
+      const body = buildOrderBody(
+        values,
+        cart,
+        idempotencyKey,
+        isUtmSendingEnabled() && readConsent() === "granted" ? loadUtm() : null,
+      );
       const order = await createOrder(body);
 
       if (order.hasGuestAccess !== true) {
