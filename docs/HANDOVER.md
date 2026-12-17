@@ -2,7 +2,7 @@
 
 The full handover (architecture, deployment, backup/restore, incident playbook, PR table, backlog) is in the backend repo's handover document (rive-api, file `HANDOVER` in its docs folder). This file only lists what is specific to this repository.
 
-- Repos (private, base `main`, nothing is merged by the assistant): `rive-api`, `rive-dashboard`, `rive-storefront`.
+- Repos (base `main`; every change is reviewed and merged by the owner): `rive-api`, `rive-dashboard`, `rive-storefront`.
 - Run the checks: `npm ci && npm run check`. Everything with a PASS/FAIL summary: `npm run verify:all` (`-- --keep-going` lists all failures).
 - Whole stack in Docker from zero: the local-stack runbook in the backend repo (`RUNBOOK_LOCAL_STACK`) (`deploy/local-stack.sh up | fixture | smoke | down`).
 - Shared contracts are byte-identical copies of the backend's `contracts/`; tests fail when a copy and its manifest disagree.
