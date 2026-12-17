@@ -39,7 +39,7 @@
     "@types/react-dom": "^19",
     "@types/sanitize-html": "^2.16.2",
     "axe-core": "^4.14.1",
-    "eslint": "^9",
+    "eslint": "^10",
     "eslint-config-next": "16.5.2",
     "eslint-config-prettier": "10.2.0",
     "jsdom": "^31.3.0",
