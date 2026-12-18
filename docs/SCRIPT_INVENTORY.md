@@ -10,3 +10,5 @@ Nothing else is loaded from outside this site: fonts are self-hosted by Next, th
 ## security.txt
 
 `/.well-known/security.txt` is served only when the owner sets `SECURITY_CONTACT` (mailto: or https:). Unset = 404. The `Expires` field is always 180 days from the request, so it never goes stale.
+
+With the `CSP_NONCE` build flag on (see `docs/CSP_ROLLOUT.md`), the inline pixel snippet carries the per-request nonce and `fbevents.js` is started by it (`'strict-dynamic'`); the list of script origins above does not change.

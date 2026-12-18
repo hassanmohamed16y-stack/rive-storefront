@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { Tajawal, Cinzel, Amiri } from "next/font/google";
 import "./globals.css";
 import { ApiError, getCategories, getPublicSiteSettings } from "@/lib/api";
 import { SEARCH_INDEXING_ENABLED, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/seo";
+import { cspNonceMode } from "@/lib/csp";
 import type { Category } from "@/lib/types";
 import { CartProvider } from "@/components/cart-context";
 import { Footer } from "@/components/footer";
@@ -95,6 +97,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     categories = [];
   }
 
+  // CSP_NONCE (build-time flag, off by default): with it on, the page is rendered per request and the pixel snippet carries the
+  // request's nonce. With it off nothing is read from the request and the pages stay cached.
+  const nonce =
+    cspNonceMode(process.env.CSP_NONCE) === "off" ? undefined : ((await headers()).get("x-nonce") ?? undefined);
+
   // D3: the anonymous visit counter is off unless the server sets VISIT_COUNTER_ENABLED=true (read at request time).
   const visitCounterEnabled = process.env.VISIT_COUNTER_ENABLED === "true";
 
@@ -113,7 +120,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         ))}
         <UtmCapture />
         <GuestSessionMigrator />
-        <MetaPixel pixelId={publicSettings?.metaPixelId} />
+        <MetaPixel pixelId={publicSettings?.metaPixelId} nonce={nonce} />
         <VisitCounter enabled={visitCounterEnabled} />
         <CartProvider>
           <AnnouncementBar settings={publicSettings} />
