@@ -34,6 +34,7 @@ npm run dev
 | `REVALIDATE_SECRET` | لا (**سر**) | يفعّل `POST /api/revalidate` (16 حرفًا على الأقل) ويجب أن يطابق `STORE_REVALIDATE_SECRET` في الباك إند؛ غيابه = المسار يردّ 404. |
 | `GUEST_TRUST_PROXY_HOPS` | لا | عدد وسائط الـ proxy الموثوقة لقراءة `X-Forwarded-For` (1–5، الافتراضي 1). |
 | `GUEST_SESSION_SECRET` | نعم (في الإنتاج) | سرّ ≥ 32 حرفًا (خادم فقط) لتوقيع معرّف جلسة الضيف بـ HMAC؛ مطلوب في الإنتاج: بدونه يرد المتجر بـ 503 على كل مسارات الضيف (setup.sh و update.sh في الباك إند يولّدانه). بعد ضبطه تُقبل المعرّفات الموقّعة فقط. |
+| `CSP_NONCE` | لا (وقت البناء) | يضبط سياسة السكربتات: غير مضبوط = كما هو (يسمح `unsafe-inline`)؛ `report` = سياسة nonce تُرسل كـ Report-Only دون حظر؛ `true` = سياسة nonce مفروضة. يُقرأ عند `next build` ويتطلب إعادة بناء؛ كل صفحة تُرسم لكل طلب في الوضعين. التفاصيل: `docs/CSP_ROLLOUT.md`. |
 | `BUDGET_JS_GZIP_KB` | لا (CI) | ميزانية حجم JS المضغوط لـ `scripts/check-bundle-budget.mjs` (الافتراضي 260). |
 
 ممنوع وضع أي أسرار في الكود أو في متغيرات `NEXT_PUBLIC_*` (تُضمَّن في ملفات المتصفح).

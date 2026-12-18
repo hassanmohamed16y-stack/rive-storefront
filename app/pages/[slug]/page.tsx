@@ -4,15 +4,14 @@ import { notFound } from "next/navigation";
 import { ApiError, getStaticPage } from "@/lib/api";
 import { renderPageHtml } from "@/lib/page-html";
 import type { StaticPage } from "@/lib/types";
+import { staticParamsUnlessNonce } from "@/lib/csp";
 
 export const revalidate = 300;
 
 // An empty list opts the route into on-demand ISR: the page is rendered on the first visit and then served
 // from the cache until `revalidate` runs out. Without this export Next renders the page on every request
 // (STORE-PERF-01), whatever `revalidate` says.
-export function generateStaticParams() {
-  return [];
-}
+export const generateStaticParams = staticParamsUnlessNonce;
 
 /** Only these slugs are served from the backend's static pages. */
 export const ALLOWED_PAGE_SLUGS = [

@@ -6,15 +6,14 @@ import { ApiError, getCollection } from "@/lib/api";
 import { COPY } from "@/lib/copy";
 import { MaintenancePage } from "@/components/maintenance-page";
 import { ProductCard } from "@/components/product-card";
+import { staticParamsUnlessNonce } from "@/lib/csp";
 
 export const revalidate = 60;
 
 // An empty list opts the route into on-demand ISR: the page is rendered on the first visit and then served
 // from the cache until `revalidate` runs out. Without this export Next renders the page on every request
 // (STORE-PERF-01), whatever `revalidate` says.
-export function generateStaticParams() {
-  return [];
-}
+export const generateStaticParams = staticParamsUnlessNonce;
 
 interface CollectionDetailPageProps {
   params: Promise<{ slug: string }>;
