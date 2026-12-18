@@ -377,6 +377,50 @@ describe("creating an order: the token goes into an HttpOnly cookie and never in
   });
 });
 
+describe("an API that lists session entries without a token", () => {
+  const SID = "A".repeat(43);
+  const sess = (extra: Record<string, unknown> = {}) => ({
+    orderNumber: "RV-9",
+    orderId: "o9",
+    ...extra,
+  });
+
+  it("G-07b the order is opened with the session id, and no token header is sent", async () => {
+    const b = backend((c) =>
+      c.url.endsWith("/guest-sessions/entries") ? { body: [sess()] } : { body: { id: "o9", orderNumber: "RV-9" } },
+    );
+    const res = await handleGuestRequest(get("orders/RV-9", sessCookie(SID)), b.deps);
+    expect(res.status).toBe(200);
+    const order = b.calls.find((c) => c.url.includes("/orders/RV-9"))!;
+    expect(order.headers.get("x-guest-session")).toBe(SID);
+    expect(order.headers.has("x-order-access-token")).toBe(false);
+  });
+
+  it("G-07c cancel uses the session id as well", async () => {
+    const b = backend((c) => (c.url.endsWith("/guest-sessions/entries") ? { body: [sess()] } : { body: { id: "o9" } }));
+    await handleGuestRequest(post("orders/RV-9/cancel", {}, {}, sessCookie(SID)), b.deps);
+    const call = b.calls.find((c) => c.url.includes("/orders/RV-9/cancel"))!;
+    expect(call.headers.get("x-guest-session")).toBe(SID);
+    expect(call.headers.has("x-order-access-token")).toBe(false);
+  });
+
+  it("G-07d an entry that still carries a token (older API) keeps sending the token", async () => {
+    const b = backend((c) =>
+      c.url.endsWith("/guest-sessions/entries") ? { body: [sess({ token: TOKEN })] } : { body: { id: "o9" } },
+    );
+    await handleGuestRequest(get("orders/RV-9", sessCookie(SID)), b.deps);
+    const call = b.calls.find((c) => c.url.includes("/orders/RV-9"))!;
+    expect(call.headers.get("x-order-access-token")).toBe(TOKEN);
+  });
+
+  it("G-07e an order that is not in the list is refused (401) without calling the backend for it", async () => {
+    const b = backend((c) => (c.url.endsWith("/guest-sessions/entries") ? { body: [sess()] } : { body: {} }));
+    const res = await handleGuestRequest(get("orders/RV-10", sessCookie(SID)), b.deps);
+    expect(res.status).toBe(401);
+    expect(b.calls.some((c) => c.url.includes("/orders/RV-10"))).toBe(false);
+  });
+});
+
 describe("using the access: the gateway adds the token, the browser never supplies one", () => {
   const cookie = cookieHeader([entry("RV-1", "o1", TOKEN), entry("RV-2", "o2", TOKEN2)]);
 

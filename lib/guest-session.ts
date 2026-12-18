@@ -38,6 +38,17 @@ export function isGuestEntry(v: unknown): v is GuestEntry {
   );
 }
 
+/**
+ * An entry the API lists for a browser session. Newer API versions keep only a hash of each order token, so the list carries no token
+ * (`t` is ""): the order is then opened with the session id itself. An older API still returns the token.
+ */
+export function isListedEntry(v: unknown): v is GuestEntry {
+  if (isGuestEntry(v)) return true;
+  if (typeof v !== "object" || v === null) return false;
+  const e = v as Record<string, unknown>;
+  return typeof e.n === "string" && SAFE.test(e.n) && typeof e.i === "string" && SAFE.test(e.i) && e.t === "";
+}
+
 /** Read one cookie value out of a Cookie request header. */
 export function readCookie(header: string | null | undefined, name: string): string | null {
   if (!header) return null;

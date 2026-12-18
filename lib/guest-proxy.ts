@@ -17,6 +17,7 @@ import {
   findByOrderId,
   findByOrderNumber,
   isGuestEntry,
+  isListedEntry,
   guestCookieName,
   guestSessionCookieName,
   guestSecretMissing,
@@ -334,7 +335,10 @@ export async function handleGuestRequest(request: Request, deps: GuestProxyDeps 
   const legacy = legacyEntriesOf(request, production, nowMs);
   const callBackend = (d: GuestProxyDeps, path: string, init: Parameters<typeof rawCallBackend>[2]) =>
     rawCallBackend(d, path, { ...init, headers: { "x-forwarded-for": ip, ...(init.headers ?? {}) } });
-  const tokenHeader = (e: GuestEntry) => ({ [ORDER_TOKEN_HEADER]: e.t });
+  // An entry with a token (older API, or the pre-session cookie) sends the token; an entry the API listed without one is opened by the
+  // browser session id, which the backend checks against its own session table.
+  const tokenHeader = (e: GuestEntry): Record<string, string> =>
+    e.t ? { [ORDER_TOKEN_HEADER]: e.t } : sid ? { "x-guest-session": sid.split(".")[0] } : {};
   const sessionCall = (id: string, path: string, init: Parameters<typeof rawCallBackend>[2]) =>
     callBackend(deps, `/guest-sessions/${path}`, {
       ...init,
@@ -350,8 +354,8 @@ export async function handleGuestRequest(request: Request, deps: GuestProxyDeps 
       if (!up.ok || !Array.isArray(up.data))
         return fail(502, "GUEST_SESSION_UNAVAILABLE", "The server could not be reached.");
       fromSession = (up.data as Array<{ orderNumber?: unknown; orderId?: unknown; token?: unknown }>)
-        .map((r) => ({ n: String(r.orderNumber), i: String(r.orderId), t: String(r.token) }))
-        .filter(isGuestEntry);
+        .map((r) => ({ n: String(r.orderNumber), i: String(r.orderId), t: typeof r.token === "string" ? r.token : "" }))
+        .filter(isListedEntry);
     }
     return [...fromSession, ...legacy.filter((l) => !fromSession.some((e) => e.n === l.n))].slice(0, MAX_GUEST_ORDERS);
   };
