@@ -29,3 +29,25 @@ Dropping Amiri (headlines fall back to Tajawal bold) removed 108 KB on `/shop` (
 - Owner decision: keep the Amiri font; the 108 KB saving above is NOT taken.
 - Still open, needs the real staging server with the real catalogue: measure product and hero images (bytes, LCP) with `scripts/measure-mobile.mjs` against staging. Nothing else in the T12 list is left that can be done without it.
 - The bundle budget (`scripts/check-bundle-budget.mjs`) stays green and runs inside `npm run verify:all`.
+
+## Cart page check (18 Dec 2026)
+
+Why `/cart` scores lower than the other pages in Lighthouse mobile, and what was tried. Method: production build against `scripts/mock-api.mjs`, Lighthouse 13.9 mobile preset (performance only, headless Chromium), three runs per case, same machine for every figure. The machine is faster than the one that produced the earlier cart score of 70, so compare the rows with each other, not with that number.
+
+| Case | Score | TBT ms | LCP ms | CLS |
+|---|---|---|---|---|
+| `/cart`, empty cart | 87 / 89 / 89 | 90 - 148 | 3630 - 3850 | 0.029 |
+| `/cart`, 3 items saved | 93 / 93 / 93 | 98 - 122 | 760 | 0.149 |
+| `/`, `/shop`, `/categories`, `/track`, `/about` | 98 - 100 | 50 - 130 | 650 - 780 | 0.001 - 0.036 |
+
+What the cart route loads and runs:
+- **No route-specific JavaScript.** The first-load chunk list of `/cart` is identical to `/about` (169 KB gzip). The cart view is already part of the shared layout chunk (the header's cart drawer imports it), so the cart page adds no bytes of its own.
+- **Scripting on the cart page** (CPU profile at 4x slowdown): about 470 ms in total, of which the React runtime is 158 ms, the module loader 133 ms and the app's own layout code 21 ms. Nothing in the cart code stands out.
+- **The low LCP on an empty cart is structural.** The saved cart lives in the browser, so the server can only send a placeholder; the empty-cart message is created after hydration and becomes the largest text on the page. Lighthouse's simulated slow-4G figure therefore equals the time to download and run the shared framework chunks. A cart with items does not show this (LCP 760 ms) but moves the footer when the list appears (CLS 0.149).
+- **Third-party scripts:** none on this page. The Meta pixel is only loaded after the visitor accepts cookies.
+
+Tried and not kept:
+- Loading the drawer's cart view lazily (dynamic import): the first-load JS of the other pages dropped, but the total grew from 255.4 KB to 286.9 KB gzip (the bundler duplicated shared modules into the lazy chunks), so it was reverted.
+- Turning off link prefetch for the product links inside the cart: one request fewer, no measurable change in score or TBT, so it was not kept.
+
+Options that would change what shoppers see (owner decision, not applied): reserve more height for the cart placeholder (fixes the footer jump for carts with items, adds a gap for an empty cart), or send the empty-cart message in the server HTML (shows it briefly to shoppers who have items).
