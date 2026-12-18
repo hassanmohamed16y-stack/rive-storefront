@@ -170,6 +170,7 @@ export function mapProduct(raw: RawProduct): Product {
     category: raw.category,
     images: raw.images || [],
     variants,
+    ...(typeof raw.updatedAt === "string" && raw.updatedAt ? { updatedAt: raw.updatedAt } : {}),
   };
 }
 
