@@ -37,6 +37,8 @@ export interface ProductCategoryRef {
 
 export interface RawProduct {
   id: string;
+  /** Last change of the product row (ISO 8601). Used for the sitemap `lastmod`. */
+  updatedAt?: string | null;
   titleAr: string;
   titleEn?: string;
   slug: string;
@@ -54,6 +56,8 @@ export interface Product {
   id: string;
   name: string;
   slug: string;
+  /** Last change of the product (ISO 8601); absent when the API does not send it. */
+  updatedAt?: string;
   /** Decimal string */
   price: string;
   /** Decimal string, null when there is no discount */

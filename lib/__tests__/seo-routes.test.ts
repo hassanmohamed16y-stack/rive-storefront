@@ -13,7 +13,9 @@ vi.mock("@/lib/api", () => api);
 import { pageMetadata } from "@/lib/seo-meta";
 import { siteJsonLd } from "@/lib/site-jsonld";
 import { shopMetadata } from "@/app/shop/page";
-import sitemap from "@/app/sitemap";
+import { productSitemapUrls, staticSitemapUrls } from "@/lib/sitemap";
+
+const sitemap = async () => [...(await staticSitemapUrls()), ...(await productSitemapUrls(1))];
 
 function pages(dir: string, out: string[] = []): string[] {
   for (const n of readdirSync(dir)) {
